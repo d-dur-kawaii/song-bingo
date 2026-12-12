@@ -1,0 +1,1800 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-I78m9Df5VCnAl+FXOAORxngIjqXGaGnzhUhEBTyW2MI='; script-src-attr 'none'; style-src 'sha256-gaG1D7w8kkNBX+LC85ad3z/lH36xxkJM2fvV2UVqm88='; style-src-attr 'none'; connect-src 'none'; img-src 'none'; media-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#fff0f5">
+  <title>曲名ビンゴ</title>
+  <style>
+    :root { color-scheme: light; --ink: #29263b; --muted: #665f76; --pink: #ef5d91; --purple: #7658c8; --line: #e6dcef; --paper: #fff; --bad: #b4234d; --good: #16784b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: var(--ink); background: #fff0f5; font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; line-height: 1.55; }
+    main { width: min(100% - 2rem, 880px); margin: 0 auto; padding: 2rem 0 4rem; }
+    header { text-align: center; margin-bottom: 1.5rem; }
+    h1 { margin: 0; font-size: clamp(1.8rem, 6vw, 2.8rem); letter-spacing: .04em; }
+    header p { margin: .3rem 0; color: var(--muted); }
+    .panel { background: rgba(255,255,255,.93); border: 1px solid var(--line); border-radius: 1.25rem; padding: clamp(1rem, 4vw, 1.75rem); box-shadow: 0 1rem 2.5rem #49346a14; }
+    h2 { margin: 0 0 .8rem; font-size: 1.35rem; }
+    .notice { padding: .85rem 1rem; border-radius: .75rem; background: #fff3d8; border: 1px solid #f0d28f; font-size: .94rem; }
+    .notice p { margin: .25rem 0; }
+    .editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, .8fr); gap: 1.25rem; align-items: start; margin-top: 1rem; }
+    .board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(.25rem, 1.2vw, .55rem); }
+    .cell { position: relative; display: flex; min-width: 0; min-height: clamp(3.6rem, 11vw, 6.2rem); align-items: center; justify-content: center; padding: .4rem; border: 2px solid #d8cce8; border-radius: .65rem; color: var(--ink); background: #fff; text-align: center; font: inherit; font-size: clamp(.72rem, 2vw, .92rem); overflow-wrap: anywhere; cursor: pointer; touch-action: manipulation; }
+    .cell:hover { border-color: var(--purple); }
+    .cell:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #202020; outline-offset: 3px; }
+    .cell.selected { border-color: var(--purple); box-shadow: inset 0 0 0 2px #7658c833; background: #f5f0ff; }
+    .cell.invalid { border-color: var(--bad); background: #fff0f3; }
+    .cell.selected.invalid { box-shadow: inset 0 0 0 3px var(--purple); }
+    .cell.marked { padding-top: 1.4rem; border-color: var(--pink); background: #ffe5ee; box-shadow: inset 0 0 0 2px #ef5d9144; }
+    .cell.marked::after { content: "✓"; position: absolute; right: .18rem; top: .05rem; color: #a52356; font-size: 1.1rem; font-weight: 900; }
+    .cell.line-cell { outline: 3px solid #7658c8; outline-offset: -4px; }
+    .cell.line-cell:focus-visible { outline: 3px solid #202020; outline-offset: 3px; }
+    .controls { display: grid; gap: .7rem; }
+    label { font-weight: 700; }
+    input { width: 100%; min-height: 2.8rem; padding: .65rem .75rem; border: 1px solid #9e91b3; border-radius: .6rem; background: white; color: var(--ink); font: inherit; }
+    .help { margin: -.35rem 0 0; color: var(--muted); font-size: .9rem; }
+    .error { min-height: 1.5em; color: var(--bad); font-weight: 650; }
+    .validation-summary:not(:empty) { margin-top: .6rem; color: var(--bad); }
+    .validation-summary ol { margin: .25rem 0; padding-left: 1.5rem; }
+    .status { color: var(--good); font-weight: 650; }
+    .status.error-status { color: var(--bad); }
+    button, .link-button { display: inline-flex; min-height: 2.8rem; align-items: center; justify-content: center; padding: .65rem 1rem; border: 0; border-radius: .7rem; color: white; background: var(--purple); font: inherit; font-weight: 750; text-align: center; text-decoration: none; cursor: pointer; }
+    button.secondary, .link-button.secondary { color: var(--ink); background: #eee8f7; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .actions { display: grid; gap: .6rem; margin-top: 1rem; }
+    .url-output { margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: .8rem; background: #faf8ff; }
+    .url-output[hidden] { display: none; }
+    .url-text { display: block; max-height: 8rem; overflow: auto; margin: .5rem 0; padding: .65rem; border: 1px solid #d5cde0; border-radius: .5rem; background: white; overflow-wrap: anywhere; user-select: all; }
+    .game-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: .9rem; }
+    .count { font-size: 1.15rem; font-weight: 800; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .lines { margin: 1rem 0 0; padding-left: 1.4rem; }
+    .lines:empty { display: none; }
+    .small { color: var(--muted); font-size: .9rem; }
+    .error-panel { border-color: #e5a5b6; }
+    [hidden] { display: none !important; }
+    @media (max-width: 650px) { main { width: min(100% - 1rem, 520px); padding-top: 1rem; } .editor-layout { grid-template-columns: 1fr; } .cell { min-height: clamp(3.5rem, 16vw, 5rem); padding: .25rem; font-size: clamp(.72rem, 3.4vw, .9rem); } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>曲名ビンゴ</h1>
+    </header>
+    <p id="url-check-status" class="small" role="status" aria-live="polite" hidden>ビンゴゲームのデータを確認しています。</p>
+    <section id="create-screen" class="panel" hidden aria-labelledby="create-title">
+      <h2 id="create-title">ビンゴシート作成画面</h2>
+      <h3>ビンゴシートの作成方法</h3>
+      <ol class="small">
+        <li>マスを選んでください。</li>
+        <li>曲名・アニメタイトルの入力欄が、スマートフォンでは盤面の下、パソコンでは盤面の右側にあるので、曲名マスの場合は曲名、中央の13マス目の場合はアニメタイトルを入力してください。入力内容は選んだマスに自動で反映され、確定ボタンはありません。入力を終えたら別のマスを選んでください。</li>
+        <li>すべてのマスに入力した後、「ビンゴゲーム開始用URLを生成」を押します。</li>
+        <li>表示されたURLをコピーし、ブラウザで開くとビンゴゲームが始まります。</li>
+      </ol>
+      <div class="notice">
+        <p>
+          入力した曲名とアニメタイトルはビンゴゲーム開始用URLに含まれます。個人情報や、他の人に知られたくない情報は入力しないでください。<br>
+          外部ライブラリや解析サービスは使用していません。入力内容を外部へ送信したりしません。
+        </p>
+      </div>
+      <div class="editor-layout">
+        <div id="editor-board" class="board" role="group" aria-label="曲名・アニメタイトル入力用ビンゴシート"></div>
+        <div class="controls">
+          <label id="song-label" for="song-input">1マス目の曲名</label>
+          <input id="song-input" type="text" autocomplete="off" aria-describedby="song-error song-hint">
+          <p id="song-hint" class="help">曲名は必須です。</p>
+          <div id="song-error" class="error" aria-live="off"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="generate-button" type="button">ビンゴゲーム開始用URLを生成</button>
+        <div id="create-status" class="status" role="status" aria-live="polite"></div>
+      </div>
+      <div id="validation-summary" class="validation-summary" role="region" aria-live="polite" aria-atomic="true" aria-label="入力エラー一覧"></div>
+      <div id="url-output" class="url-output" hidden>
+        <strong>ビンゴゲーム開始用URL</strong>
+        <p id="url-length-note" class="small"></p>
+        <div id="generated-url" class="url-text"></div>
+        <button id="copy-button" type="button" class="secondary">URLをコピー</button>
+        <p id="copy-status" class="small" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+    <section id="game-screen" class="panel" hidden aria-labelledby="game-title">
+      <h2 id="game-title">ビンゴゲーム開始画面</h2>
+      <div class="game-meta">
+        <div id="bingo-count" class="count" aria-live="off">ビンゴ 0 本</div>
+        <p id="bingo-count-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+        <button id="sound-button" type="button" class="secondary" aria-pressed="true">音：オン</button>
+      </div>
+      <div id="game-board" class="board" role="group" aria-label="曲名・アニメタイトルのビンゴシート"></div>
+      <h3 id="line-heading" hidden>完成したライン</h3>
+      <ol id="line-list" class="lines" aria-label="完成したライン"></ol>
+      <p id="game-status" class="small" role="status" aria-live="polite"></p>
+      <p class="small">
+        マスの開閉状態は、同じブラウザ内に保持されます。サイトデータを削除すると失われる場合があります。<br>
+        外部ライブラリや解析サービスは使用していません。入力内容を外部へ送信したりしません。
+      </p>
+      <div class="actions">
+        <button id="reset-button" type="button" class="secondary">ビンゴゲームの進行状況を初期化</button>
+        <!-- <a id="back-link" class="link-button secondary">ビンゴシート作成画面を表示</a> -->
+      </div>
+    </section>
+    <section id="error-screen" class="panel error-panel" hidden aria-labelledby="error-title">
+      <h2 id="error-title">ビンゴゲームを開始できません</h2>
+      <p>このURLからビンゴゲームを開始できませんでした。</p>
+      <p id="error-capability" class="small"></p>
+      <a id="error-back-link" class="link-button">ビンゴシート作成画面を表示</a>
+    </section>
+  </main>
+  <script>
+    "use strict";
+
+    // 盤面、入力、URL、保存形式に関する固定値をまとめる。
+    const CONFIG = Object.freeze({
+      // 5×5盤面のマス数。
+      boardSize: 25,
+      // 0始まりで中央にあたる13マス目の位置。
+      centerCellIndex: 12,
+      // タイトルに許可する書記素クラスタ数。
+      maxTitleGraphemes: 100,
+      // タイトル1件に許可するUTF-8データ量。
+      maxTitleBytes: 4 * 1024,
+      // URLに格納するシリアライズ後JSONの上限。
+      maxJsonBytes: 64 * 1024,
+      // ブラウザのURL全体に対するアプリ側の目安。
+      maxUrlLength: 2000,
+      // gzip圧縮後のデータに許可する上限。
+      maxGeneratedCompressedBytes: 64 * 1024,
+      // gzip展開前の入力データに許可する上限。
+      maxCompressedBytes: 1500,
+      // URLフラグメントに付けるデータ形式の識別子。
+      urlVersion: "b1",
+      // localStorageに保存するデータ形式の版。
+      storageVersion: 1,
+      // 保存データは既定JSONが十分収まるUTF-16コード単位数に制限してから解析する。
+      maxStorageChars: 256,
+      // 現行形式のゲームID別保存キー接頭辞。
+      storagePrefix: "song-bingo:"
+    });
+    // 不正なUTF-8を置換せず拒否するデコーダー。
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    // 入力文字列やJSONのUTF-8バイト数を測り、URLデータを作るエンコーダー。
+    const encoder = new TextEncoder();
+    // 書記素数の正確な判定に必要な機能。未対応環境では入力・開始を止める。
+    const segmenter = typeof Intl.Segmenter === "function"
+      ? new Intl.Segmenter("ja-JP", { granularity: "grapheme" })
+      : null;
+    // 画面間で共有する入力、プレイ、非同期処理の状態。
+    const state = {
+      // 盤面位置順に保持する曲名と中央のアニメタイトル。
+      titles: Array(CONFIG.boardSize).fill(""),
+      // 各タイトルの検証結果。まだ確認していないマスはnull。
+      validations: Array(CONFIG.boardSize).fill(null),
+      // 現在編集しているマスの0始まりの位置。
+      selected: 0,
+      // URLと保存状態を結び付ける識別子。
+      gameId: "",
+      // 開いているマスをビット列で表した整数。
+      marks: 0,
+      // このページで完成したラインを、完成した順に保持する。
+      completedLineOrder: [],
+      // 保存機能が失敗し、このタブではメモリだけで続ける状態。
+      storageFailed: false,
+      // 現在のゲームIDに対応する保存キー。
+      storageKey: "",
+      // URL生成の二重実行を防ぐ状態。
+      generatingUrl: false,
+      // 効果音の利用者設定。ページを開き直すとオンに戻る。
+      audioEnabled: true,
+      // 音声APIが未対応または再生に失敗した状態。
+      audioUnavailable: false,
+      // IME変換中の一時的な入力を検証しないための状態。
+      inputComposing: false,
+      // マス選択に伴うfocusoutで同じエラーを二重通知しないための状態。
+      validationNotifiedOnFocusout: false,
+      // URL生成処理の世代番号。古い非同期処理の結果を無効化する。
+      urlGenerationRequestId: 0,
+      // URL変更後に古い非同期解析結果を無視するための世代番号。
+      initializeRequestId: 0,
+      // 現在実行中のURL解析処理を中断するためのコントローラー。
+      initializeAbortController: null
+    };
+    // HTML要素を一度取得し、画面更新関数から共通して参照する。
+    const elements = {
+      // 各画面の表示領域。
+      create: document.getElementById("create-screen"),
+      game: document.getElementById("game-screen"),
+      error: document.getElementById("error-screen"),
+      // URLの検証中に前の画面を隠して進行状況を案内する表示。
+      urlCheckStatus: document.getElementById("url-check-status"),
+      // 作成画面とゲーム画面の盤面。
+      editorBoard: document.getElementById("editor-board"),
+      gameBoard: document.getElementById("game-board"),
+      // 選択中タイトルの編集と検証案内。
+      songInput: document.getElementById("song-input"),
+      songLabel: document.getElementById("song-label"),
+      songHint: document.getElementById("song-hint"),
+      songError: document.getElementById("song-error"),
+      // URL生成処理の案内、エラー一覧、出力。
+      createStatus: document.getElementById("create-status"),
+      validationSummary: document.getElementById("validation-summary"),
+      generate: document.getElementById("generate-button"),
+      output: document.getElementById("url-output"),
+      generatedUrl: document.getElementById("generated-url"),
+      urlLengthNote: document.getElementById("url-length-note"),
+      // URLコピー操作と結果表示。
+      copy: document.getElementById("copy-button"),
+      copyStatus: document.getElementById("copy-status"),
+      // ビンゴ数、ライン一覧、効果音と初期化操作。
+      count: document.getElementById("bingo-count"),
+      countStatus: document.getElementById("bingo-count-status"),
+      lineHeading: document.getElementById("line-heading"),
+      lines: document.getElementById("line-list"),
+      gameStatus: document.getElementById("game-status"),
+      sound: document.getElementById("sound-button"),
+      reset: document.getElementById("reset-button"),
+      // 通常画面またはエラー画面から作成画面へ戻るリンク。
+      back: document.getElementById("back-link"),
+      errorBack: document.getElementById("error-back-link"),
+      // 対応機能が利用できない場合の説明。
+      errorCapability: document.getElementById("error-capability")
+    };
+
+    // フレーム内での表示を検出して遮断する。
+    function preventFramedDisplay() {
+      try {
+        if (window.self === window.top) {
+          return false;
+        }
+        // フレーム内の場合はトップページへの移動を試みる。
+        window.top.location.replace(window.self.location.href);
+      } catch (_error) {
+        // トップページへの移動が拒否された場合は表示を遮断する。
+      }
+      // アプリのDOMを削除して、フレーム内での操作を防ぐ。
+      document.documentElement.replaceChildren(
+        document.createTextNode(
+          "このページは別のページ内では表示できません。"
+        )
+      );
+      return true;
+    }
+    // フレーム内なら、ここでJavaScriptの実行を終了する。
+    if (preventFramedDisplay()) {
+      throw new Error("Framed display is not allowed.");
+    }
+
+    // 共通のタイトル検証。表示・保存用の原文は変更しない。
+    function validateTitle(value, titleKind) {
+      if (typeof value !== "string") {
+        return { ok: false, reason: `${titleKind}を文字列で入力してください。` };
+      }
+      // 巨大な入力文字列のUTF-8変換による負荷を抑えるため、UTF-16コード単位数で事前に上限を設ける。
+      if (value.length > CONFIG.maxTitleBytes) {
+        return { ok: false, reason: `${titleKind}のデータ量が上限（4,096バイト）を超えています。短くするか、絵文字や記号を減らしてください。` };
+      }
+      if (value.trim().length === 0) {
+        return { ok: false, reason: `${titleKind}を入力してください。` };
+      }
+      if (!segmenter) {
+        return { ok: false, reason: `このブラウザでは${titleKind}の文字数を正確に確認できません。別のブラウザでビンゴシートを作成してください。` };
+      }
+      for (let index = 0; index < value.length; index += 1) {
+        const code = value.charCodeAt(index);
+        // JavaScript文字列をUTF-16単位で調べ、サロゲート対の不整合を拒否する。
+        if (code >= 0xD800 && code <= 0xDBFF) {
+          const next = value.charCodeAt(index + 1);
+          if (!(next >= 0xDC00 && next <= 0xDFFF)) {
+            return { ok: false, reason: `${titleKind}に正しく扱えない文字が含まれています。その文字を削除するか、入力し直してください。` };
+          }
+          index += 1;
+        } else if (code >= 0xDC00 && code <= 0xDFFF) {
+          return { ok: false, reason: `${titleKind}に正しく扱えない文字が含まれています。その文字を削除するか、入力し直してください。` };
+        }
+      }
+      if (/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/u.test(value)) {
+        return { ok: false, reason: `改行やタブなど、${titleKind}に使えない文字が含まれています。それらを削除してください。` };
+      }
+      if (/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u.test(value)) {
+        return { ok: false, reason: `${titleKind}に、文字の表示順を変える見えない特殊文字が含まれています。貼り直すか、手入力してください。` };
+      }
+      // 表示や重複判定を混乱させる不可視文字を拒否する。
+      if (/[\u200B\u2060\uFEFF\u00AD\u034F]/u.test(value)) {
+        return { ok: false, reason: `${titleKind}に使用できない不可視文字が含まれています。文字を削除して入力し直してください。`};
+      }
+      if (encoder.encode(value).byteLength > CONFIG.maxTitleBytes) {
+        return { ok: false, reason: `${titleKind}のデータ量が上限（4,096バイト）を超えています。短くするか、絵文字や記号を減らしてください。` };
+      }
+      // 見た目上の文字数をコード単位数ではなく書記素クラスタ数で数える。
+      const graphemes = Array.from(segmenter.segment(value)).length;
+      if (graphemes > CONFIG.maxTitleGraphemes) {
+        return { ok: false, reason: `${titleKind}は${CONFIG.maxTitleGraphemes}文字以内にしてください。` };
+      }
+      return { ok: true, reason: "" };
+    }
+
+    // 25件すべてを検証し、重複するタイトルも両方のマスに示す。
+    function validateAllTitles(titles) {
+      if (!Array.isArray(titles) || titles.length !== CONFIG.boardSize) {
+        return { ok: false, errors: Array(CONFIG.boardSize).fill("曲名とアニメタイトルを確認できません。") };
+      }
+      const errors = titles.map(
+        // タイトルごとに種類に応じた検証を行い、表示用の理由を集める。
+        (title, index) => {
+          const result = validateTitle(title, getCellTypeName(index));
+          return result.ok ? "" : result.reason;
+        }
+      );
+      const seen = new Map();
+      titles.forEach(
+        // 有効なタイトルだけを比較し、同じ内容のマスを特定する。
+        (title, index) => {
+          if (errors[index]) {
+            return;
+          }
+          // 空白を除いてNFC化した値は比較だけに使い、表示用の原文は保持する。
+          const key = title.trim().normalize("NFC");
+          if (seen.has(key)) {
+            errors[index] = `${getCellTypeName(index)}が別のマスの入力と重複しています。異なる内容を入力してください。`;
+            const earlier = seen.get(key);
+            errors[earlier] = `${getCellTypeName(earlier)}が別のマスの入力と重複しています。異なる内容を入力してください。`;
+          } else {
+            seen.set(key, index);
+          }
+        }
+      );
+      return {
+        ok: errors.every(
+          // エラー理由が一つもない場合だけ全体を有効とする。
+          (reason) => {
+            return reason === "";
+          }
+        ),
+        errors
+      };
+    }
+
+    // URL生成処理中だけ生成ボタンを無効にする。
+    function updateGenerateAvailability() {
+      elements.generate.disabled = state.generatingUrl;
+    }
+
+    // バイト列をパディングなしBase64URL文字列に変換する。
+    function base64UrlEncode(bytes) {
+      let binary = "";
+      // 引数展開のサイズ制限を避けるため、バイト列を小分けに変換する。
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      }
+      return btoa(binary).replace(/\+/gu, "-").replace(/\//gu, "_").replace(/=+$/gu, "");
+    }
+
+    // Base64URLを厳密に検証し、元のバイト列へ戻す。
+    function base64UrlDecode(value) {
+      if (!/^[A-Za-z0-9_-]+$/u.test(value)) {
+        throw new Error("invalid base64url");
+      }
+      // atob用に標準Base64へ戻し、必要なパディングだけを補う。
+      const padded = value.replace(/-/gu, "+").replace(/_/gu, "/") + "=".repeat((4 - value.length % 4) % 4);
+      const binary = atob(padded);
+      const bytes = Uint8Array.from(binary,
+        // Base64データの各文字を1バイトの値に戻す。
+        (character) => {
+          return character.charCodeAt(0);
+        }
+      );
+      if (base64UrlEncode(bytes) !== value) {
+        throw new Error("non-canonical base64url");
+      }
+      return bytes;
+    }
+
+    // URL生成時のエラーを利用者向けのメッセージに変換する。
+    function getUrlGenerationErrorMessage(error) {
+      switch (error?.code) {
+        case "URL_TOO_LONG":
+          return "URLが長すぎます。曲名やアニメタイトルを短くしてください。";
+        case "DATA_TOO_LARGE":
+          return "曲名やアニメタイトル全体のデータ量が大きすぎます。入力内容を短くしてください。";
+        case "CRYPTO_UNAVAILABLE":
+          return "このブラウザではURLを作成できません。対応している別のブラウザをお試しください。";
+        default:
+          return "URLを作成できませんでした。時間をおいて再度お試しください。";
+      }
+    }
+
+    // 暗号学的乱数からプレイ状態識別用のIDを作る。
+    function createGameId() {
+      const cryptoApi = globalThis.crypto;
+      if (!cryptoApi || typeof cryptoApi.getRandomValues !== "function") {
+        const error = new Error("Cryptographic random unavailable");
+        error.code = "CRYPTO_UNAVAILABLE";
+        throw error;
+      }
+      const random = cryptoApi.getRandomValues(new Uint8Array(16));
+      return base64UrlEncode(random);
+    }
+
+    // 指定形式のデータを現在のページに結び付けたURLにする。
+    function buildGameUrl(mode, data) {
+      const url = new URL(`${location.origin}${location.pathname}`);
+      url.hash = `#${CONFIG.urlVersion}.${mode}.${base64UrlEncode(data)}`;
+      return url;
+    }
+
+    // タイトルをJSON化し、利用可能なら短いgzip URLを選ぶ。
+    async function makeGameUrl(titles) {
+      const gameId = createGameId();
+      const json = JSON.stringify({ gameId, cells: titles });
+      const jsonBytes = encoder.encode(json);
+      if (jsonBytes.byteLength > CONFIG.maxJsonBytes) {
+        const error = new Error("JSON data too large");
+        error.code = "DATA_TOO_LARGE";
+        throw error;
+      }
+      // まず非圧縮URLを用意し、圧縮URLが短くできた場合だけ置き換える。
+      let chosen = buildGameUrl("n", jsonBytes);
+      if (typeof CompressionStream === "function" && typeof DecompressionStream === "function") {
+        try {
+          const stream = new Blob([jsonBytes])
+            .stream()
+            .pipeThrough(new CompressionStream("gzip"));
+          const compressed = await readBoundedStream(
+            stream,
+            CONFIG.maxGeneratedCompressedBytes
+          );
+          const compressedUrl = buildGameUrl("g", compressed);
+          if (compressedUrl.href.length < chosen.href.length) {
+            chosen = compressedUrl;
+          }
+        } catch (_error) {
+          // 圧縮できない場合や上限を超えた場合は非圧縮URLを利用する。
+        }
+      }
+      if (chosen.href.length > CONFIG.maxUrlLength) {
+        const error = new Error("URL too long");
+        error.code = "URL_TOO_LONG";
+        throw error;
+      }
+      return chosen;
+    }
+
+    // 非同期処理が中断されていないか確認する。
+    function throwIfAborted(signal) {
+      if (signal?.aborted) {
+        const error = new Error("Operation aborted");
+        error.name = "AbortError";
+        throw error;
+      }
+    }
+
+    // 展開結果が上限を超えないように読み取り、中断にも対応する。
+    async function readBoundedStream(readable, limit, signal) {
+      throwIfAborted(signal);
+      const reader = readable.getReader();
+      const chunks = [];
+      let total = 0;
+      let cancelPromise = null;
+      // Readerのキャンセルを一元管理する。
+      function cancelReader() {
+        if (cancelPromise !== null) {
+          return cancelPromise;
+        }
+        try {
+          cancelPromise = reader.cancel();
+        } catch (error) {
+          cancelPromise = Promise.reject(error);
+        }
+        return cancelPromise;
+      }
+      // 中断されたらストリームの読み取りをキャンセルする。
+      const cancelOnAbort = () => {
+        void cancelReader().catch(() => {
+          // キャンセルに失敗しても中断処理を継続する。
+        });
+      };
+      // Abortリスナーを登録する。
+      signal?.addEventListener(
+        "abort",
+        cancelOnAbort,
+        { once: true }
+      );
+      try {
+        // リスナー登録直後にも中断状態を確認する。
+        throwIfAborted(signal);
+        while (true) {
+          throwIfAborted(signal);
+          const result = await reader.read();
+          // read()の待機中に中断された場合も確認する。
+          throwIfAborted(signal);
+          if (result.done) {
+            break;
+          }
+          total += result.value.byteLength;
+          // 展開後のサイズが上限を超えた場合は中断する。
+          if (total > limit) {
+            throw new Error("expanded data exceeds limit");
+          }
+          chunks.push(result.value);
+        }
+        throwIfAborted(signal);
+      } catch (error) {
+        // エラー時はキャンセル完了を待ってから後処理する。
+        try {
+          await cancelReader();
+        } catch (_cancelError) {
+          // 元のエラーを優先する。
+        }
+        throw error;
+      } finally {
+        // Abortリスナーを解除する。
+        signal?.removeEventListener(
+          "abort",
+          cancelOnAbort
+        );
+        // Readerのロックを解除する。
+        try {
+          reader.releaseLock();
+        } catch (_releaseError) {
+          // ロック解除に失敗しても処理を終了する。
+        }
+      }
+      throwIfAborted(signal);
+      // 上限内で読み取った断片を連結する。
+      const output = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        output.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return output;
+    }
+
+    // 現行のlocalStorage保存形式（最上位オブジェクトのみ）に限定したJSON重複キー検査。汎用的な検出ではない。
+    function hasDuplicateStorageJsonKeys(json) {
+      // 規定JSONにはオブジェクトが最上位の1つだけで、cells内は文字列のみ。
+      let inString = false;
+      let escaped = false;
+      const keys = new Set();
+      for (let index = 0; index < json.length; index += 1) {
+        const character = json[index];
+        if (inString) {
+          if (escaped) {
+            escaped = false;
+          } else if (character === "\\") {
+            escaped = true;
+          } else if (character === '"') {
+            inString = false;
+          }
+        } else if (character === '"') {
+          const start = index;
+          inString = true;
+          escaped = false;
+          let end = index + 1;
+          let stringEscaped = false;
+          for (; end < json.length; end += 1) {
+            if (stringEscaped) {
+              stringEscaped = false;
+            } else if (json[end] === "\\") {
+              stringEscaped = true;
+            } else if (json[end] === '"') {
+              break;
+            }
+          }
+          // 文字列の直後がコロンならオブジェクトキーとして重複を調べる。
+          const after = json.slice(end + 1).match(/^\s*:/u);
+          if (after) {
+            const key = JSON.parse(json.slice(start, end + 1));
+            if (keys.has(key)) {
+              return true;
+            }
+            keys.add(key);
+          }
+        }
+      }
+      return false;
+    }
+
+    // ゲームIDの表記とデコード後の長さを検証する。
+    function validateGameId(gameId) {
+      if (typeof gameId !== "string" || !/^[A-Za-z0-9_-]{22}$/u.test(gameId)) {
+        return false;
+      }
+      try {
+        return base64UrlDecode(gameId).byteLength === 16;
+      } catch (_error) {
+        return false;
+      }
+    }
+
+    // 現在のURLを検証し、問題がなければゲームデータを返す。
+    async function parseGameUrl(signal) {
+      throwIfAborted(signal);
+      if (!segmenter) {
+        throw new Error("Intl.Segmenter unavailable");
+      }
+      const fullUrl = new URL(location.href);
+      if (fullUrl.href.length > CONFIG.maxUrlLength) {
+        throw new Error("URL length");
+      }
+      const hashIndex = location.href.indexOf("#");
+      if (hashIndex === -1) {
+        return null;
+      }
+      // location.hashだけでは空フラグメントとフラグメントなしを区別できない。
+      const fragment = location.href.slice(hashIndex + 1);
+      const match = fragment.match(/^b1\.([ng])\.([A-Za-z0-9_-]+)$/u);
+      if (!match) {
+        throw new Error("fragment format");
+      }
+      const mode = match[1];
+      const encoded = match[2];
+      if (fragment.length > CONFIG.maxUrlLength || encoded.length > CONFIG.maxUrlLength) {
+        throw new Error("fragment length");
+      }
+      let bytes = base64UrlDecode(encoded);
+      if (mode === "n") {
+        if (bytes.byteLength > CONFIG.maxJsonBytes) {
+          throw new Error("json length");
+        }
+      } else {
+        if (bytes.byteLength > CONFIG.maxCompressedBytes) {
+          throw new Error("compressed data length");
+        }
+        if (typeof DecompressionStream !== "function") {
+          throw new Error("decompression-unavailable");
+        }
+        bytes = await readBoundedStream(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")), CONFIG.maxJsonBytes, signal);
+      }
+      throwIfAborted(signal);
+      const json = decoder.decode(bytes);
+      throwIfAborted(signal);
+      const value = JSON.parse(json);
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw new Error("json object");
+      }
+      const keys = Object.keys(value);
+      if (keys.length !== 2 || keys[0] !== "gameId" || keys[1] !== "cells") {
+        throw new Error("json keys");
+      }
+      if (!validateGameId(value.gameId) || !Array.isArray(value.cells) || value.cells.length !== CONFIG.boardSize) {
+        throw new Error("json fields");
+      }
+      const all = validateAllTitles(value.cells);
+      if (!all.ok) {
+        throw new Error("invalid cells");
+      }
+      // 再シリアライズ結果との完全一致で、キー順や余分な表記を含む非標準JSONを拒否する。
+      const canonical = JSON.stringify({ gameId: value.gameId, cells: value.cells });
+      if (canonical !== json || encoder.encode(canonical).byteLength > CONFIG.maxJsonBytes) {
+        throw new Error("non-canonical json");
+      }
+      throwIfAborted(signal);
+      return { gameId: value.gameId, cells: value.cells };
+    }
+
+    // 現在ポインター操作中の編集セルを管理する。
+    let activeEditorPointer = null;
+    // ポインター操作中のセルがある場合、その状態を解除する。
+    function clearActiveEditorPointer() {
+      if (!activeEditorPointer) {
+        return;
+      }
+      const active = activeEditorPointer;
+      activeEditorPointer = null;
+      // セル内部のポインター状態とイベントリスナーも解除する。
+      active.clear();
+    }
+    // ウィンドウからフォーカスが外れた場合は操作状態を解除する。
+    window.addEventListener("blur", () => {
+      clearActiveEditorPointer();
+    });
+
+    // 作成画面またはゲーム画面で使う標準ボタンのマスを作る。
+    function createCell(index, mode) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "cell";
+      button.dataset.index = String(index);
+      if (mode === "editor") {
+        let activePointerId = null;
+        let suppressClickPointerId = null;
+        let suppressClickTimer = null;
+        // クリック抑制状態を解除する。
+        const clearClickSuppression = () => {
+          suppressClickPointerId = null;
+          if (suppressClickTimer !== null) {
+            clearTimeout(suppressClickTimer);
+            suppressClickTimer = null;
+          }
+        };
+        // 今回のポインター操作に対応するclickを抑制する。
+        const setClickSuppression = (pointerId) => {
+          clearClickSuppression();
+          suppressClickPointerId = pointerId;
+          suppressClickTimer = setTimeout(() => {
+            clearClickSuppression();
+          }, 1000);
+        };
+        // ポインター操作終了時の共通処理。
+        const finishPointer = (event, cancelled) => {
+          if (activePointerId !== event.pointerId) {
+            return;
+          }
+          activePointerId = null;
+          // pointercancelの場合はクリック抑制も解除する。
+          if (cancelled) {
+            clearClickSuppression();
+          }
+          window.removeEventListener(
+            "pointerup",
+            onWindowPointerUp,
+            true
+          );
+          window.removeEventListener(
+            "pointercancel",
+            onWindowPointerCancel,
+            true
+          );
+          if (activeEditorPointer?.button === button) {
+            activeEditorPointer = null;
+          }
+          // 正常に指を離した場合だけマスを選択する。
+          if (!cancelled) {
+            selectCell(index, true);
+          }
+        };
+        // 要素外でpointerupが発生しても検出できるようにする。
+        const onWindowPointerUp = (event) => {
+          finishPointer(event, false);
+        };
+        // ポインター操作がキャンセルされた場合。
+        const onWindowPointerCancel = (event) => {
+          finishPointer(event, true);
+        };
+        // pointerdown
+        button.addEventListener("pointerdown", (event) => {
+          if (!event.isPrimary || event.button !== 0) {
+            return;
+          }
+          event.preventDefault();
+          // 前のセルの操作状態を解除する。
+          clearActiveEditorPointer();
+          activePointerId = event.pointerId;
+          // 今回のポインター操作に対応するclickを抑制する。
+          setClickSuppression(event.pointerId);
+          // ポインターが要素外へ移動してもイベントを受け取れるようにする。
+          try {
+            button.setPointerCapture(event.pointerId);
+          } catch (_error) {
+            // Pointer Captureを利用できない場合も、
+            // window側のイベント監視で終了を検出する。
+          }
+          // window側でポインター終了を監視する。
+          window.addEventListener(
+            "pointerup",
+            onWindowPointerUp,
+            true
+          );
+          window.addEventListener(
+            "pointercancel",
+            onWindowPointerCancel,
+            true
+          );
+          // 現在操作中のセルを記録する。
+          activeEditorPointer = {
+            button,
+            clear: () => {
+              activePointerId = null;
+              clearClickSuppression();
+              window.removeEventListener(
+                "pointerup",
+                onWindowPointerUp,
+                true
+              );
+              window.removeEventListener(
+                "pointercancel",
+                onWindowPointerCancel,
+                true
+              );
+            }
+          };
+        });
+        // click
+        button.addEventListener("click", (event) => {
+          // PointerEventの場合。
+          if (
+            typeof event.pointerId === "number" &&
+            event.pointerId === suppressClickPointerId
+          ) {
+            clearClickSuppression();
+            return;
+          }
+          // PointerEventとして取得できない場合の互換処理。
+          if (
+            typeof event.pointerId !== "number" &&
+            event.detail > 0 &&
+            suppressClickPointerId !== null
+          ) {
+            clearClickSuppression();
+            return;
+          }
+          // キーボード・支援技術による操作。
+          selectCell(index, true);
+        });
+      } else {
+        button.addEventListener("click", () => {
+          toggleCell(index);
+        });
+      }
+      return button;
+    }
+
+    // 作成画面の25マスを作り、現在の入力状態を反映する。
+    function renderEditorBoard() {
+      elements.editorBoard.replaceChildren();
+      state.titles.forEach(
+        // 盤面位置ごとに編集用ボタンを追加する。
+        (_title, index) => {
+          elements.editorBoard.append(createCell(index, "editor"));
+        }
+      );
+      updateEditorBoard();
+      updateGenerateAvailability();
+    }
+
+    // 作成盤面の文字、選択状態、入力エラーを更新する。
+    function updateEditorBoard() {
+      Array.from(elements.editorBoard.children).forEach(
+        // 各ボタンにタイトルと支援技術向けの状態を設定する。
+        (button, index) => {
+          button.textContent = state.titles[index] || getCellLabel(index);
+          button.classList.toggle("selected", index === state.selected);
+          button.classList.toggle("invalid", Boolean(state.validations[index] && !state.validations[index].ok));
+          button.setAttribute("aria-label", `${getCellLabel(index)}${state.validations[index] && !state.validations[index].ok ? "、入力エラーあり" : ""}: ${state.titles[index] || "未入力"}`);
+          button.setAttribute("aria-current", index === state.selected ? "true" : "false");
+        }
+      );
+    }
+
+    // 中央のマスだけはアニメタイトル、それ以外は曲名として扱う。
+    function getCellTypeName(index) {
+      return index === CONFIG.centerCellIndex ? "アニメタイトル" : "曲名";
+    }
+
+    // マス番号とタイトル種別を含む利用者向けラベルを返す。
+    function getCellLabel(index) {
+      const titleType = getCellTypeName(index);
+      return `${index + 1}マス目（${titleType}）`;
+    }
+
+    // 選択中マスの検証理由を表示し、必要なときだけ通知する。
+    function showSelectedValidation(notify) {
+      const validation = state.validations[state.selected];
+      elements.songError.textContent = validation && !validation.ok ? validation.reason : "";
+      if (validation) {
+        elements.songInput.setAttribute("aria-invalid", String(!validation.ok));
+      } else {
+        elements.songInput.removeAttribute("aria-invalid");
+      }
+      if (notify && validation && !validation.ok) {
+        elements.songError.setAttribute("aria-live", "polite");
+      } else {
+        elements.songError.setAttribute("aria-live", "off");
+      }
+    }
+
+    // URL生成エラー一覧と関連する通知状態を初期化する。
+    function clearValidationSummary() {
+      elements.validationSummary.replaceChildren();
+      elements.createStatus.setAttribute("aria-live", "polite");
+    }
+
+    // 選択中の入力を再検証して盤面とエラー表示を同期する。
+    function validateSelected(notify) {
+      state.validations[state.selected] = validateTitle(state.titles[state.selected], getCellTypeName(state.selected));
+      refreshValidatedCells();
+      updateEditorBoard();
+      showSelectedValidation(notify);
+    }
+
+    // 一度検証したマスを更新し、重複状態を全体で再計算する。
+    function refreshValidatedCells() {
+      const seen = new Map();
+      state.validations = state.validations.map(
+        // 未検証のマスはそのままにし、検証済みだけ最新値で確認する。
+        (previous, index) => {
+          return previous ? validateTitle(state.titles[index], getCellTypeName(index)) : null;
+        }
+      );
+      state.validations.forEach(
+        // 有効な入力同士を比較して重複マスを両方無効にする。
+        (validation, index) => {
+          if (!validation || !validation.ok) {
+            return;
+          }
+          const key = state.titles[index].trim().normalize("NFC");
+          if (seen.has(key)) {
+            const earlier = seen.get(key);
+            state.validations[index] = { ok: false, reason: `${getCellTypeName(index)}が別のマスの入力と重複しています。異なる内容を入力してください。` };
+            state.validations[earlier] = { ok: false, reason: `${getCellTypeName(earlier)}が別のマスの入力と重複しています。異なる内容を入力してください。` };
+          } else {
+            seen.set(key, index);
+          }
+        }
+      );
+    }
+
+    // 編集対象を切り替え、入力値・検証状態・フォーカスを同期する。
+    function selectCell(index, moveFocus) {
+      // 同じマスへの選択なら、直前のfocusoutで通知したエラーをもう一度通知しない。
+      const sameCellAlreadyNotified = index === state.selected && state.validationNotifiedOnFocusout;
+      // 入力欄から移動した場合はfocusoutで通知済みなので、同じエラーを重ねて通知しない。
+      validateSelected(!state.validationNotifiedOnFocusout);
+      state.validationNotifiedOnFocusout = false;
+      state.selected = index;
+      elements.songInput.value = state.titles[index];
+      updateSelectedTitleInstructions(index);
+      validateSelected(!sameCellAlreadyNotified);
+      if (moveFocus) {
+        elements.songInput.focus();
+      }
+    }
+
+    // 選択中のマスに合わせてラベルと必須入力の案内を切り替える。
+    function updateSelectedTitleInstructions(index) {
+      if (index === CONFIG.centerCellIndex) {
+        elements.songLabel.textContent = getCellLabel(index);
+        elements.songHint.textContent = "アニメタイトルは必須です。";
+        return;
+      }
+      elements.songLabel.textContent = getCellLabel(index);
+      elements.songHint.textContent = "曲名は必須です。";
+    }
+
+    // ゲーム盤面を作り、初期の開閉状態を描画する。
+    function renderGameBoard() {
+      elements.gameBoard.replaceChildren();
+      state.titles.forEach(
+        // タイトルの並び順を保ったままゲーム用ボタンを追加する。
+        (_title, index) => {
+          elements.gameBoard.append(createCell(index, "game"));
+        }
+      );
+      updateGameBoard();
+    }
+
+    // 横5本、縦5本、対角線2本のライン定義を一度だけ生成する。
+    function createLines() {
+      const lines = [];
+      // 横方向の5ライン。
+      for (let row = 0; row < 5; row += 1) {
+        lines.push({
+          name: `上から${row + 1}行目`,
+          cells: Array.from(
+            { length: 5 },
+            (_value, column) => row * 5 + column
+          )
+        });
+      }
+      // 縦方向の5ライン。
+      for (let column = 0; column < 5; column += 1) {
+        lines.push({
+          name: `左から${column + 1}列目`,
+          cells: Array.from(
+            { length: 5 },
+            (_value, row) => row * 5 + column
+          )
+        });
+      }
+      // 対角線2ライン。
+      lines.push({
+        name: "左上から右下の対角線",
+        cells: [0, 6, 12, 18, 24]
+      });
+      lines.push({
+        name: "右上から左下の対角線",
+        cells: [4, 8, 12, 16, 20]
+      });
+      return lines;
+    }
+
+    // 全ラインの定義を固定し、以降は同じ配列を再利用する。
+    const LINES = createLines();
+
+    // 完成済みラインの順序を保ち、解除・再完成を順序へ反映する。
+    function updateCompletedLineOrderAndGetLines(marks) {
+      const activeIndexes = new Set();
+      // 現在完成しているラインの番号を取得する。
+      LINES.forEach((line, index) => {
+        if (line.cells.every(
+          (cellIndex) => (marks & (1 << cellIndex)) !== 0
+        )) {
+          activeIndexes.add(index);
+        }
+      });
+      // 解除されたラインを順序から取り除く。
+      state.completedLineOrder = state.completedLineOrder.filter(
+        (lineIndex) => activeIndexes.has(lineIndex)
+      );
+      // 新しく完成したラインを末尾に追加する。
+      for (const lineIndex of activeIndexes) {
+        if (!state.completedLineOrder.includes(lineIndex)) {
+          state.completedLineOrder.push(lineIndex);
+        }
+      }
+      // 記録した順序に沿ってライン情報を返す。
+      return state.completedLineOrder.map(
+        (lineIndex) => LINES[lineIndex]
+      );
+    }
+
+    // 開閉状態、完成ライン、ビンゴ数を盤面と画面に反映する。
+    function updateGameBoard() {
+      const lines = updateCompletedLineOrderAndGetLines(state.marks);
+      const lineCells = new Set(lines.flatMap(
+        // 完成ラインごとのマス番号を一つの配列にまとめる。
+        (line) => {
+          return line.cells;
+        }
+      ));
+      Array.from(elements.gameBoard.children).forEach(
+        // 各ボタンにタイトル、開閉状態、完成ライン状態を設定する。
+        (button, index) => {
+          const marked = (state.marks & (1 << index)) !== 0;
+          button.textContent = state.titles[index];
+          button.classList.toggle("marked", marked);
+          button.classList.toggle("line-cell", lineCells.has(index));
+          button.setAttribute("aria-pressed", marked ? "true" : "false");
+          button.setAttribute("aria-label", `${getCellLabel(index)}: ${state.titles[index]}${marked ? "、開いています" : "、閉じています"}${lineCells.has(index) ? "、完成ラインに含まれます" : ""}`);
+        }
+      );
+      elements.count.textContent = `ビンゴ ${lines.length} 本`;
+      elements.lineHeading.hidden = lines.length === 0;
+      elements.lines.replaceChildren();
+      lines.forEach(
+        // 完成ライン名を画面上の一覧に追加する。
+        (line) => {
+          const item = document.createElement("li");
+          item.textContent = line.name;
+          elements.lines.append(item);
+        }
+      );
+    }
+
+    // 現在のゲームIDに対応する保存キーを決めて状態を読み込む。
+    function loadSavedMarks() {
+      state.storageKey = `${CONFIG.storagePrefix}${state.gameId}`;
+      return loadSavedGameState();
+    }
+
+    // 保存データを検証し、有効な開閉状態だけを返す。
+    function loadSavedGameState() {
+      if (state.storageFailed) {
+        return state.marks;
+      }
+      let raw;
+      try {
+        raw = localStorage.getItem(state.storageKey);
+      } catch (_error) {
+        state.storageFailed = true;
+        elements.gameStatus.textContent = "ビンゴゲームの進行状況を読み込めませんでした。このタブでは進行状況を保存できませんが、ビンゴゲームは続けられます。ページを閉じると、このタブでの変更は失われます。";
+        return state.marks;
+      }
+      if (raw === null) {
+        state.completedLineOrder = [];
+        return 0;
+      }
+      if (raw.length > CONFIG.maxStorageChars) {
+        discardSavedMarks();
+        state.completedLineOrder = [];
+        return 0;
+      }
+      let value;
+      try {
+        value = JSON.parse(raw);
+      } catch (_error) {
+        discardSavedMarks();
+        state.completedLineOrder = [];
+        return 0;
+      }
+      // 重複キー検査で例外が発生した場合も、不正な保存データとして扱う。
+      let hasDuplicateKeys;
+      try {
+        hasDuplicateKeys = hasDuplicateStorageJsonKeys(raw);
+      } catch (_error) {
+        discardSavedMarks();
+        state.completedLineOrder = [];
+        return 0;
+      }
+      if (hasDuplicateKeys) {
+        discardSavedMarks();
+        state.completedLineOrder = [];
+        return 0;
+      }
+      const keys = value && typeof value === "object" ? Object.keys(value) : [];
+      const validMarks = value
+        && typeof value === "object"
+        && !Array.isArray(value)
+        && Number.isInteger(value.marks)
+        && value.marks >= 0
+        && value.marks <= 33554431;
+      const validCurrent = validMarks
+        && keys.length === 4
+        && keys.includes("gameId")
+        && keys.includes("version")
+        && keys.includes("marks")
+        && keys.includes("lineOrder")
+        && value.gameId === state.gameId
+        && value.version === CONFIG.storageVersion
+        && isValidLineOrder(value.marks, value.lineOrder);
+      const valid = validCurrent;
+      if (!valid) {
+        discardSavedMarks();
+        state.completedLineOrder = [];
+        return 0;
+      }
+      state.completedLineOrder = value.lineOrder.slice();
+      return value.marks;
+    }
+
+    // 保存された順序が、現在完成中のラインを重複なく含むか確認する。
+    function isValidLineOrder(marks, lineOrder) {
+      if (!Array.isArray(lineOrder)) {
+        return false;
+      }
+      // 現在完成しているライン番号を取得する。
+      const expected = new Set();
+      LINES.forEach((line, index) => {
+        if (line.cells.every(
+          (cellIndex) => (marks & (1 << cellIndex)) !== 0
+        )) {
+          expected.add(index);
+        }
+      });
+      // ライン数が一致しなければ不正。
+      if (lineOrder.length !== expected.size) {
+        return false;
+      }
+      const seen = new Set();
+      for (const lineIndex of lineOrder) {
+        // 整数以外、範囲外、未完成ライン、重複を拒否する。
+        if (
+          !Number.isInteger(lineIndex) ||
+          lineIndex < 0 ||
+          lineIndex >= LINES.length ||
+          !expected.has(lineIndex) ||
+          seen.has(lineIndex)
+        ) {
+          return false;
+        }
+        seen.add(lineIndex);
+      }
+      return true;
+    }
+
+    // 壊れている、または不正な保存データを削除する。
+    function discardSavedMarks() {
+      try {
+        localStorage.removeItem(state.storageKey);
+      } catch (_error) {
+        state.storageFailed = true;
+        elements.gameStatus.textContent = "保存されたビンゴゲームの進行状況を確認・削除できませんでした。このタブでは進行状況を保存できませんが、ビンゴゲームは続けられます。ページを閉じると、このタブでの変更は失われます。";
+      }
+    }
+
+    // ゲームIDと形式を含めた開閉状態を端末内に保存する。
+    function writeSavedMarks() {
+      if (state.storageFailed) {
+        return;
+      }
+      try {
+        localStorage.setItem(state.storageKey, JSON.stringify({
+          gameId: state.gameId,
+          version: CONFIG.storageVersion,
+          marks: state.marks,
+          lineOrder: state.completedLineOrder
+        }));
+      } catch (_error) {
+        state.storageFailed = true;
+        elements.gameStatus.textContent = "ビンゴゲームの進行状況を保存できませんでした。このタブではプレイを続けられますが、ページを閉じると保存されていない変更は失われます。";
+      }
+    }
+
+    // 保存機能の復旧を試み、現在のメモリ上の状態を保存する。
+    function tryRecoverStorage() {
+      if (!state.storageFailed) {
+        return true;
+      }
+      // 保存先が確定していない場合は復旧しない。
+      if (!state.storageKey || !state.gameId) {
+        return false;
+      }
+      // 復旧時は古い保存データを読み込まず、
+      // 現在のメモリ上の状態をそのまま保存する。
+      state.storageFailed = false;
+      writeSavedMarks();
+      // 書き込みに失敗した場合は、再び保存停止状態になる。
+      if (state.storageFailed) {
+        return false;
+      }
+      // 保存機能が復旧した場合は、保存関連の警告だけを消す。
+      if (elements.gameStatus.textContent.includes("進行状況")) {
+        elements.gameStatus.textContent = "";
+      }
+      return true;
+    }
+
+    // 再生中のAudioContextを管理する。
+    const activeAudioContexts = new Set();
+    // 終了処理済みのAudioContextを記録する。
+    const closingAudioContexts = new WeakSet();
+
+    // ページ離脱時に再生中のAudioContextをすべて終了する。
+    window.addEventListener("pagehide", () => {
+      for (const context of Array.from(activeAudioContexts)) {
+        closeAudioContext(context);
+      }
+    });
+
+    // AudioContextを安全に終了する。
+    function closeAudioContext(context) {
+      if (!context) {
+        return;
+      }
+      // 管理対象から取り除く。
+      activeAudioContexts.delete(context);
+      // 終了処理の重複を防ぐ。
+      if (closingAudioContexts.has(context)) {
+        return;
+      }
+      closingAudioContexts.add(context);
+      try {
+        if (context.state !== "closed") {
+          // close()はPromiseを返すため、失敗も処理する。
+          void context.close().catch(() => {
+            // 終了処理の失敗はゲーム本体に影響させない。
+          });
+        }
+      } catch (_error) {
+        // close()自体が例外を投げた場合も無視する。
+      }
+    }
+
+    // 新しいビンゴが成立したときに効果音を鳴らす。
+    async function playBingoSound() {
+      if (!state.audioEnabled || state.audioUnavailable) {
+        return;
+      }
+      // 再生処理中として管理するAudioContextを1個に制限する。
+      // 前の効果音が終了していない場合は、新しい効果音を再生しない。
+      if (activeAudioContexts.size >= 1) {
+        return;
+      }
+      const AudioContextClass =
+        globalThis.AudioContext ||
+        globalThis.webkitAudioContext;
+      // API自体が存在しない場合は恒久的に無効化する。
+      if (!AudioContextClass) {
+        state.audioUnavailable = true;
+        elements.sound.disabled = true;
+        elements.sound.textContent = "音：利用できません";
+        elements.sound.removeAttribute("aria-pressed");
+        elements.gameStatus.textContent = "このブラウザでは効果音を再生できません。音なしでビンゴゲームを続けられます。";
+        return;
+      }
+      let context = null;
+      let oscillator = null;
+      let finished = false;
+      function finishPlayback() {
+        if (finished) {
+          return;
+        }
+        finished = true;
+        if (oscillator) {
+          try {
+            oscillator.onended = null;
+            oscillator.stop();
+          } catch (_error) {
+            // すでに停止している場合は無視する。
+          }
+        }
+        closeAudioContext(context);
+      }
+      try {
+        context = new AudioContextClass();
+        activeAudioContexts.add(context);
+        if (context.state === "suspended") {
+          await context.resume();
+        }
+        // resume待機中に音声がオフになった場合は終了する。
+        if (!state.audioEnabled) {
+          finishPlayback();
+          return;
+        }
+        if (context.state !== "running") {
+          throw new Error("AudioContext is not running");
+        }
+        oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(
+          660,
+          context.currentTime
+        );
+        oscillator.frequency.setValueAtTime(
+          880,
+          context.currentTime + 0.12
+        );
+        gain.gain.setValueAtTime(
+          0.0001,
+          context.currentTime
+        );
+        gain.gain.exponentialRampToValueAtTime(
+          0.16,
+          context.currentTime + 0.02
+        );
+        gain.gain.exponentialRampToValueAtTime(
+          0.0001,
+          context.currentTime + 0.42
+        );
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.addEventListener(
+          "ended",
+          finishPlayback,
+          { once: true }
+        );
+        oscillator.start();
+        oscillator.stop(context.currentTime + 0.43);
+      } catch (_error) {
+        finishPlayback();
+        // 一時的な再生エラーではaudioUnavailableを変更しない。
+        // 次回のビンゴで新しいAudioContextを生成して再試行する。
+        if (!state.audioEnabled) {
+          return;
+        }
+        // 一時的なエラーであることを利用者に案内する。
+        elements.gameStatus.textContent = "効果音を再生できませんでした。次のビンゴ成立時に再試行します。";
+      }
+    }
+
+    // 指定マスを反転し、保存・表示・ビンゴ通知を更新する。
+    function toggleCell(index) {
+      if (
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= CONFIG.boardSize
+      ) {
+        return;
+      }
+      // 保存機能が停止している場合は復旧を試みる。
+      // 復旧時もメモリ上の最新状態を維持する。
+      if (state.storageFailed) {
+        tryRecoverStorage();
+      }
+      // 変更前の完成ラインを確定する。
+      const oldLines = updateCompletedLineOrderAndGetLines(state.marks);
+      const oldCount = oldLines.length;
+      // 変更前の完成ライン番号を保持する。
+      const oldLineIndexes = new Set(state.completedLineOrder);
+      // 対象マスだけを反転する。
+      state.marks ^= (1 << index);
+      // 変更後の完成ラインを確定する。
+      const newLines = updateCompletedLineOrderAndGetLines(state.marks);
+      const newCount = newLines.length;
+      // 新しく完成したラインがあるか確認する。
+      const hasNewBingo = state.completedLineOrder.some(
+        (lineIndex) => !oldLineIndexes.has(lineIndex)
+      );
+      // 現在のメモリ上の状態を保存する。
+      writeSavedMarks();
+      // 盤面、ライン一覧、ビンゴ数を更新する。
+      updateGameBoard();
+      // ビンゴ数が変わった場合に通知する。
+      if (newCount !== oldCount) {
+        elements.countStatus.textContent = `ビンゴ ${newCount} 本`;
+      }
+      // 新しいビンゴが成立した場合だけ効果音を鳴らす。
+      if (hasNewBingo) {
+        playBingoSound();
+      }
+      // 保存失敗時の案内を維持する。
+      if (
+        state.storageFailed &&
+        !elements.gameStatus.textContent.includes("保存できません")
+      ) {
+        elements.gameStatus.textContent =
+          "ビンゴゲームの進行状況を保存できませんでした。このタブではプレイを続けられますが、ページを閉じると保存されていない変更は失われます。";
+      }
+    }
+
+    // 作成画面のURLを返す。
+    function backToCreateUrl() {
+      const url = new URL(location.href);
+      url.search = "";
+      url.hash = "";
+      return url.href;
+    }
+
+    // ゲーム画面とエラー画面の戻りリンクを設定する。
+    function setBackLinks() {
+      // elements.back.href = backToCreateUrl();
+      elements.errorBack.href = backToCreateUrl();
+    }
+
+    // 検証済みデータと保存状態を使ってゲーム画面を表示する。
+    function startGame(parsed) {
+      if (!segmenter) {
+        throw new Error("Intl.Segmenter unavailable");
+      }
+      // 前のゲームで表示されたエラーメッセージを消す。
+      elements.gameStatus.textContent = "";
+      clearValidationSummary();
+      state.gameId = parsed.gameId;
+      state.titles = parsed.cells.slice();
+      // URLからゲームを初期化するたびに保存機能の利用可否を再判定する。
+      state.storageFailed = false;
+      // 前のゲームの状態を引き継がず、保存データから復元する。
+      state.marks = 0;
+      state.completedLineOrder = [];
+      // 現在のgameIdに対応する保存データを読み込む。
+      state.marks = loadSavedMarks();
+      elements.count.setAttribute("aria-live", "off");
+      elements.countStatus.textContent = "";
+      renderGameBoard();
+      elements.create.hidden = true;
+      elements.error.hidden = true;
+      elements.game.hidden = false;
+      if (!state.audioUnavailable && !(globalThis.AudioContext || globalThis.webkitAudioContext)) {
+        state.audioUnavailable = true;
+        elements.sound.disabled = true;
+        elements.sound.textContent = "音：利用できません";
+        elements.sound.removeAttribute("aria-pressed");
+        elements.gameStatus.textContent = "このブラウザでは効果音を再生できません。音なしでビンゴゲームを続けられます。";
+      }
+      setBackLinks();
+    }
+
+    // 新規作成画面に戻る際、編集状態を初期化する。
+    function resetCreateState() {
+      // 入力内容をすべて空にする。
+      state.titles = Array(CONFIG.boardSize).fill("");
+      // すべての検証状態を未検証に戻す。
+      state.validations = Array(CONFIG.boardSize).fill(null);
+      // 最初のマスを選択状態にする。
+      state.selected = 0;
+      // 前のゲームの状態を引き継がない。
+      state.gameId = "";
+      state.marks = 0;
+      state.completedLineOrder = [];
+      // 保存キーを初期化する。
+      state.storageKey = "";
+      // 保存機能の利用可否を改めて判定できるようにする。
+      state.storageFailed = false;
+      // 再生中のAudioContextをすべて終了する。
+      for (const context of Array.from(activeAudioContexts)) {
+        closeAudioContext(context);
+      }
+      // 音声設定を初期状態に戻す。
+      state.audioEnabled = true;
+      state.audioUnavailable = false;
+      elements.sound.disabled = false;
+      elements.sound.textContent = "音：オン";
+      elements.sound.setAttribute("aria-pressed", "true");
+      // URL生成結果とエラー表示を初期化する。
+      elements.songInput.value = "";
+      elements.songError.textContent = "";
+      elements.songInput.removeAttribute("aria-invalid");
+      elements.output.hidden = true;
+      elements.generatedUrl.textContent = "";
+      elements.urlLengthNote.textContent = "";
+      elements.copyStatus.textContent = "";
+      // 入力エラー一覧を消す。
+      clearValidationSummary();
+      // 作成画面の通知を初期状態に戻す。
+      elements.createStatus.textContent = "";
+      elements.createStatus.classList.remove("error-status");
+      elements.createStatus.setAttribute("aria-live", "polite");
+      // 入力欄のフォーカスアウト通知状態を解除する。
+      state.validationNotifiedOnFocusout = false;
+      state.inputComposing = false;
+    }
+
+    // 作成画面を表示し、利用できない機能があれば案内する。
+    function showCreateScreen() {
+      if (!segmenter) {
+        elements.create.hidden = true;
+        elements.error.hidden = false;
+        elements.errorCapability.textContent = "このブラウザでは曲名とアニメタイトルの文字数を正確に確認できません。別のブラウザでシートを作成してください。";
+        setBackLinks();
+        return;
+      }
+      elements.game.hidden = true;
+      elements.error.hidden = true;
+      elements.create.hidden = false;
+      renderEditorBoard();
+      elements.songInput.value = state.titles[state.selected];
+      updateSelectedTitleInstructions(state.selected);
+      setBackLinks();
+    }
+
+    // 入力欄の値を選択中のタイトルとして保存し、検証結果を更新する。
+    function commitSongInput() {
+      state.titles[state.selected] = elements.songInput.value;
+      state.validations[state.selected] = validateTitle(elements.songInput.value, getCellTypeName(state.selected));
+      refreshValidatedCells();
+      updateEditorBoard();
+      updateGenerateAvailability();
+      showSelectedValidation(false);
+      elements.output.hidden = true;
+      clearValidationSummary();
+      elements.createStatus.classList.remove("error-status");
+      elements.createStatus.textContent = "";
+    }
+
+    // IME変換中は一時的な文字列を検証せず、確定値をinputイベントで取り込む。
+    // IME変換開始を記録して、変換途中の値を検証しないようにする。
+    elements.songInput.addEventListener("compositionstart", () => {
+      state.inputComposing = true;
+    });
+    // IME変換確定後の値を通常のinput処理へ渡す。
+    elements.songInput.addEventListener("compositionend", () => {
+      state.inputComposing = false;
+      elements.songInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    // 変換中でない入力値を共通の保存・検証処理に渡す。
+    elements.songInput.addEventListener("input", (event) => {
+      if (state.inputComposing || event.isComposing) {
+        return;
+      }
+      commitSongInput();
+    });
+
+    // 入力欄から離れる時に検証し、同じ選択操作での重複通知を防ぐ。
+    elements.songInput.addEventListener("focusout", () => {
+      if (!state.inputComposing) {
+        validateSelected(true);
+        state.validationNotifiedOnFocusout = true;
+      }
+    });
+    // 再び入力欄に入ったら以前のフォーカスアウト通知状態を解除する。
+    elements.songInput.addEventListener("focus", () => {
+      state.validationNotifiedOnFocusout = false;
+    });
+    // IME確定を妨げず、Enterキーでは選択中の値だけを検証する。
+    elements.songInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !state.inputComposing && !event.isComposing && event.keyCode !== 229) {
+        event.preventDefault();
+        validateSelected(true);
+      }
+    });
+
+    // 全マスを検証し、成功時だけ開始URLを生成して表示する。
+    elements.generate.addEventListener("click", async () => {
+      clearValidationSummary();
+      validateSelected(false);
+      state.validations = state.titles.map(
+        // 各マスの単独検証結果を作り直す。
+        (title, index) => {
+          return validateTitle(title, getCellTypeName(index));
+        }
+      );
+      const all = validateAllTitles(state.titles);
+      state.validations = all.errors.map(
+        // エラー理由を盤面で利用する検証状態に変換する。
+        (reason) => {
+          return { ok: reason === "", reason };
+        }
+      );
+      updateEditorBoard();
+      const firstInvalid = all.errors.findIndex(
+        // 修正案内で最初にフォーカスする無効マスを探す。
+        (reason) => {
+          return reason !== "";
+        }
+      );
+      if (firstInvalid !== -1) {
+        const errorList = document.createElement("ol");
+        all.errors.forEach(
+          // 無効な各マスの番号と修正理由を一覧にする。
+          (reason, index) => {
+            if (reason) {
+              const item = document.createElement("li");
+              item.textContent = `${getCellLabel(index)}: ${reason}`;
+              errorList.append(item);
+            }
+          }
+        );
+        elements.validationSummary.append(errorList);
+        state.selected = firstInvalid;
+        elements.songInput.value = state.titles[firstInvalid];
+        updateSelectedTitleInstructions(firstInvalid);
+        showSelectedValidation(false);
+        updateEditorBoard();
+        elements.editorBoard.children[firstInvalid].focus();
+        elements.createStatus.setAttribute("aria-live", "off");
+        elements.createStatus.classList.add("error-status");
+        elements.createStatus.textContent = "入力エラーがあります。下の一覧で各マスの理由と修正方法を確認してください。";
+        return;
+      }
+      elements.createStatus.classList.remove("error-status");
+      const titlesSnapshot = state.titles.slice();
+      // 今回のURL生成処理に固有の世代番号を発行する。
+      const requestId = ++state.urlGenerationRequestId;
+      state.generatingUrl = true;
+      updateGenerateAvailability();
+      elements.createStatus.textContent = "ビンゴゲーム開始用URLを作成しています…";
+      try {
+        const url = await makeGameUrl(titlesSnapshot);
+        // 画面遷移などによって古い処理になっていたら結果を破棄する。
+        if (requestId !== state.urlGenerationRequestId) {
+          return;
+        }
+        const titlesUnchanged = state.titles.every(
+          // 非同期生成中に入力タイトルが変わっていないか確認する。
+          (title, index) => {
+            return title === titlesSnapshot[index];
+          }
+        );
+        if (!titlesUnchanged) {
+          elements.output.hidden = true;
+          elements.createStatus.classList.add("error-status");
+          elements.createStatus.textContent = "URLの作成中に曲名またはアニメタイトルが変更されました。最新の入力内容を確認し、もう一度URLを作成してください。";
+          return;
+        }
+        elements.generatedUrl.textContent = url.href;
+        elements.urlLengthNote.textContent = `URL全体 ${url.href.length} 文字（上限 ${CONFIG.maxUrlLength} 文字）。URL内の曲名とアニメタイトルは暗号化されません。`;
+        elements.output.hidden = false;
+        elements.copyStatus.textContent = "";
+        elements.createStatus.classList.remove("error-status");
+        elements.createStatus.textContent = "ビンゴゲーム開始用URLを生成しました。URLをコピーしてブラウザで開くと、ビンゴゲームを始められます。";
+      } catch (error) {
+        // 古い処理のエラーで現在の画面を上書きしない。
+        if (requestId !== state.urlGenerationRequestId) {
+          return;
+        }
+        elements.output.hidden = true;
+        elements.createStatus.classList.add("error-status");
+        elements.createStatus.textContent = getUrlGenerationErrorMessage(error);
+      } finally {
+        // 現在の処理に限って生成状態を解除する。
+        if (requestId === state.urlGenerationRequestId) {
+          state.generatingUrl = false;
+          updateGenerateAvailability();
+        }
+      }
+    });
+
+    // 生成URLをクリップボードへコピーし、成否を案内する。
+    elements.copy.addEventListener("click", async () => {
+      const value = elements.generatedUrl.textContent;
+      try {
+        await navigator.clipboard.writeText(value);
+        elements.copyStatus.textContent = "URLをコピーしました。";
+      } catch (_error) {
+        elements.copyStatus.textContent = "自動でコピーできませんでした。表示されたURLを選択してコピーしてください。";
+      }
+    });
+
+    // 効果音のオン・オフを切り替えてボタン状態を通知する。
+    elements.sound.addEventListener("click", () => {
+      state.audioEnabled = !state.audioEnabled;
+      // 音声をオフにした場合は、再生中のContextをすべて終了する。
+      if (!state.audioEnabled) {
+        for (const context of Array.from(activeAudioContexts)) {
+          closeAudioContext(context);
+        }
+      }
+      elements.sound.textContent = `音：${state.audioEnabled ? "オン" : "オフ"}`;
+      elements.sound.setAttribute("aria-pressed", String(state.audioEnabled));
+    });
+
+    // 利用者の確認後に保存状態を消し、全マスを閉じる。
+    elements.reset.addEventListener("click", () => {
+      if (!window.confirm("ビンゴゲームの進行状況を消去し、すべてのマスを閉じます。初期化しますか？")) {
+        return;
+      }
+      state.marks = 0;
+      state.completedLineOrder = [];
+      let removed = false;
+      try {
+        localStorage.removeItem(state.storageKey);
+        removed = true;
+        state.storageFailed = false;
+      } catch (_error) {
+        state.storageFailed = true;
+      }
+      if (!removed) {
+        elements.gameStatus.textContent = "ビンゴゲームの進行状況を初期化しましたが、保存データを削除できませんでした。ページを開き直すと初期化前の状態に戻る可能性があります。このタブでは初期化した状態でプレイできます。";
+      } else {
+        elements.gameStatus.textContent = "";
+      }
+      elements.count.setAttribute("aria-live", "off");
+      elements.countStatus.textContent = "";
+      updateGameBoard();
+    });
+
+    // 現在のURLを解析し、最新の要求に対応する画面だけを表示する。
+    async function initialize() {
+      // 前回のURL解析処理を中断する。
+      if (state.initializeAbortController) {
+        state.initializeAbortController.abort();
+      }
+      // 今回の解析処理専用のコントローラーを作る。
+      const controller = new AbortController();
+      state.initializeAbortController = controller;
+      state.initializeRequestId += 1;
+      // 進行中のURL生成処理を無効化する。
+      state.urlGenerationRequestId += 1;
+      state.generatingUrl = false;
+      updateGenerateAvailability();
+      // この解析開始時の番号を記録する。
+      const requestId = state.initializeRequestId;
+      // 古い盤面が残らないよう、確認中の表示へ切り替える。
+      elements.create.hidden = true;
+      elements.game.hidden = true;
+      elements.error.hidden = true;
+      elements.errorCapability.textContent = "";
+      elements.urlCheckStatus.hidden = false;
+      try {
+        const parsed = await parseGameUrl(controller.signal);
+        // 古い処理や中断された処理の結果を無視する。
+        if (
+          requestId !== state.initializeRequestId ||
+          controller.signal.aborted
+        ) {
+          return;
+        }
+        elements.urlCheckStatus.hidden = true;
+        if (parsed) {
+          if (!segmenter) {
+            throw new Error("Intl.Segmenter unavailable");
+          }
+          startGame(parsed);
+        } else {
+          // フラグメントがない場合は新規作成状態に戻す。
+          resetCreateState();
+          showCreateScreen();
+        }
+      } catch (error) {
+        // 古い処理や中断された処理のエラーを無視する。
+        if (
+          requestId !== state.initializeRequestId ||
+          controller.signal.aborted ||
+          error?.name === "AbortError"
+        ) {
+          return;
+        }
+        elements.urlCheckStatus.hidden = true;
+        elements.create.hidden = true;
+        elements.game.hidden = true;
+        elements.error.hidden = false;
+        if (error && error.message === "Intl.Segmenter unavailable") {
+          elements.errorCapability.textContent =
+            "このブラウザでは曲名とアニメタイトルの文字数を正確に確認できません。対応している別のブラウザで開き直してください。";
+        } else if (error && error.message === "decompression-unavailable") {
+          elements.errorCapability.textContent =
+            "このブラウザではURL内のビンゴゲームのデータを展開できません。対応している別のブラウザで開き直してください。";
+        }
+        setBackLinks();
+      } finally {
+        // 自分自身が現在の解析処理である場合だけ参照を解除する。
+        if (state.initializeAbortController === controller) {
+          state.initializeAbortController = null;
+        }
+      }
+    }
+
+    // 同じページ内でフラグメントだけが変わった場合も、画面を切り替える。
+    // フラグメント変更時に最新URLの解析と画面表示をやり直す。
+    window.addEventListener("hashchange", () => {
+      initialize();
+    });
+
+    initialize();
+  </script>
+</body>
+</html>
